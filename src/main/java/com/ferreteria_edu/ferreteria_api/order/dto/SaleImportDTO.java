@@ -3,6 +3,8 @@ package com.ferreteria_edu.ferreteria_api.order.dto;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
+import com.ferreteria_edu.ferreteria_api.enun.DocumentType;
+import com.ferreteria_edu.ferreteria_api.enun.OrderType;
 import com.ferreteria_edu.ferreteria_api.enun.PaymentMethod;
 
 import lombok.Data;
@@ -32,5 +34,7 @@ public class SaleImportDTO {
     private boolean invoice;
 
     private BigDecimal invoiceAmount;
-
+    private DocumentType documentType;
+    private Long invoiceNumber;
+    private OrderType orderType;
 }

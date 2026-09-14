@@ -21,6 +21,9 @@ public class Order {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    @Column(name = "order_number", nullable = true, unique = true)
+    private Long orderNumber;
+
     @Column(nullable = false)
     private LocalDateTime createdAt = LocalDateTime.now();
 
@@ -46,7 +49,8 @@ public class Order {
     @Column(name = "is_invoice", nullable = false)
     private boolean invoice = false;
 
-    @Column(nullable = false)
+    private String invoiceType;
+
     private BigDecimal invoiceAmount = BigDecimal.ZERO;
     // Dentro de tu archivo Order.java
     @Enumerated(EnumType.STRING)
@@ -63,19 +67,19 @@ public class Order {
     @Column(name = "invoice_number")
     private Long invoiceNumber; // Guardará la secuencia limpia (124, 377, etc.)
 
-    @Column(name = "invoice_type")
-    private String invoiceType; // Guardará "C" si corresponde a un documento fiscal
+    @OneToOne(mappedBy = "order", cascade = CascadeType.ALL, orphanRemoval = true)
+    private Invoice fiscalInvoice; // Relación con la entidad Invoice
 
-    // EL TRUCO: Coloca el @Builder aquí arriba de tu constructor completo
+    
     @Builder
-    public Order(Long id, LocalDateTime createdAt, List<OrderItem> items, BigDecimal totalAmount,
+
+    public Order(Long id, Long orderNumber, LocalDateTime createdAt, List<OrderItem> items, BigDecimal totalAmount,
             BigDecimal subtotal, BigDecimal surcharge, BigDecimal discount,
             PaymentMethod paymentMethod, boolean invoice, BigDecimal invoiceAmount, OrderType orderType,
             DocumentType documentType, Integer posNumber,
             Long invoiceNumber, String invoiceType) {
         this.id = id;
-        // Si usas el builder y no pasas el valor, usará el valor por defecto de la
-        // variable
+        this.orderNumber = orderNumber;
         this.createdAt = createdAt != null ? createdAt : LocalDateTime.now();
         this.items = items != null ? items : new ArrayList<>();
         this.totalAmount = totalAmount != null ? totalAmount : BigDecimal.ZERO;
@@ -89,7 +93,6 @@ public class Order {
         this.documentType = documentType;
         this.posNumber = posNumber;
         this.invoiceNumber = invoiceNumber;
-        this.invoiceType = invoiceType;
     }
 
     // Tus métodos de negocio se quedan igual...

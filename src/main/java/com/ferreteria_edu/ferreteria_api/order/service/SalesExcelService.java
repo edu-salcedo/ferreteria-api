@@ -1,8 +1,6 @@
 package com.ferreteria_edu.ferreteria_api.order.service;
 
 import java.math.BigDecimal;
-import java.time.LocalDate;
-import java.time.ZoneId;
 import org.apache.poi.ss.usermodel.Cell;
 import org.apache.poi.ss.usermodel.CellType;
 import org.apache.poi.ss.usermodel.DataFormatter;
@@ -13,6 +11,8 @@ import org.apache.poi.ss.usermodel.Workbook;
 import org.apache.poi.ss.usermodel.WorkbookFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
+
+import com.ferreteria_edu.ferreteria_api.enun.DocumentType;
 import com.ferreteria_edu.ferreteria_api.enun.PaymentMethod;
 import com.ferreteria_edu.ferreteria_api.order.dto.ImportSalesResultDTO;
 import com.ferreteria_edu.ferreteria_api.order.dto.SaleImportDTO;
@@ -126,15 +126,33 @@ public class SalesExcelService {
                 }
             }
 
+            // Columna 9 (venta total de facturados) sirve como indicador
             Cell invoiceCell = row.getCell(9);
 
             if (invoiceCell != null && invoiceCell.getCellType() == CellType.NUMERIC) {
                 dto.setInvoice(true);
                 dto.setInvoiceAmount(BigDecimal.valueOf(invoiceCell.getNumericCellValue()));
+
+                // Leemos el tipo de documento (Columna 10) de forma segura
+                String docType = formatter.formatCellValue(row.getCell(10)).trim().toUpperCase();
+                dto.setDocumentType(docType.isEmpty() ? DocumentType.DELIVERY_NOTE : DocumentType.valueOf(docType));
+
+                // VALIDACIÓN SEGURA: Evita que el sistema explote si la columna 11 está vacía o
+                // tiene texto
+                Cell numCell = row.getCell(11);
+                if (numCell != null && numCell.getCellType() == CellType.NUMERIC) {
+                    dto.setInvoiceNumber((long) numCell.getNumericCellValue());
+                } else {
+                    dto.setInvoiceNumber(0L); // O pon null si tu base de datos lo permite en esta columna
+                }
             } else {
+                // Si la columna 9 está vacía o no es un número: no fue facturada
                 dto.setInvoice(false);
                 dto.setInvoiceAmount(BigDecimal.ZERO);
+                dto.setInvoiceNumber(null);
+                dto.setDocumentType(DocumentType.DELIVERY_NOTE); // Evitamos el error de nulo que tenías antes
             }
+
             // Guardar DTO procesado
             sales.add(dto);
         }

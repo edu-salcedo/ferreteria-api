@@ -20,9 +20,9 @@ public class OrderResponseDTO {
     private BigDecimal totalAmount;
     private BigDecimal totalSurcharge;
     private BigDecimal totalDiscount;
-    private boolean invoice;
+    private Boolean invoice;
     private BigDecimal invoiceAmount;
-    
+
     private OrderType orderType;
     private DocumentType documentType;
     private Integer posNumber;
