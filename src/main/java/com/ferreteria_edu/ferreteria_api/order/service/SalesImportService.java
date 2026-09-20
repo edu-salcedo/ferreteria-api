@@ -29,10 +29,9 @@ public class SalesImportService {
 
     public void importSales(List<SaleImportDTO> sales) {
 
-        Map<Integer, List<SaleImportDTO>> groupedSales = new LinkedHashMap<>();
+        Map<Long, List<SaleImportDTO>> groupedSales = new LinkedHashMap<>();
 
         // AGRUPAR POR NUMERO DE VENTA
-
         for (SaleImportDTO dto : sales) {
 
             groupedSales.computeIfAbsent(dto.getSaleNumber(), k -> new ArrayList<>()).add(dto);
@@ -44,23 +43,24 @@ public class SalesImportService {
             Invoice fiscalInvoice = null;
 
             Order order = new Order();
+            order.setOrderNumber(first.getSaleNumber());
             order.setCreatedAt(first.getCreatedAt());
             order.setPaymentMethod(first.getPaymentMethod());
             order.setInvoice(first.isInvoice());
-            order.setInvoiceAmount(first.getInvoiceAmount());
             order.setDocumentType(first.getDocumentType());
             order.setOrderType(OrderType.SALE);
             order.setInvoiceNumber(first.getInvoiceNumber());
             order.setSubtotal(BigDecimal.ZERO);
             order.setTotalAmount(BigDecimal.ZERO);
+
             if (DocumentType.INVOICE.equals(first.getDocumentType())
-                    || DocumentType.TICKET.equals(first.getDocumentType())) {
+                    || DocumentType.TICKET.equals(first.getDocumentType())||DocumentType.CREDIT_NOTE.equals(first.getDocumentType())) {
                 fiscalInvoice = new Invoice();
                 fiscalInvoice.setOrder(order);
-                fiscalInvoice.setPosNumber(1);
+                //fiscalInvoice.setPosNumber(1);
                 fiscalInvoice.setInvoiceNumber(first.getInvoiceNumber());
                 fiscalInvoice.setInvoiceType(first.getDocumentType().name());
-                fiscalInvoice.setInvoiceAmount(first.getInvoiceAmount());
+                fiscalInvoice.setInvoiceAmount(order.getTotalAmount());
             }
             BigDecimal total = BigDecimal.ZERO;
 

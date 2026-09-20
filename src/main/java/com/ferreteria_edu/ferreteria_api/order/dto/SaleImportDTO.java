@@ -11,7 +11,7 @@ import lombok.Data;
 
 @Data
 public class SaleImportDTO {
-    private Integer saleNumber;
+    private Long saleNumber;
 
     private LocalDateTime createdAt;
 

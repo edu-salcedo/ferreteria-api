@@ -25,7 +25,7 @@ public class OrderMapper {
         dto.setTotalAmount(order.getTotalAmount());
         dto.setTotalSurcharge(order.getSurcharge());
         dto.setInvoice(order.isInvoice());
-        dto.setInvoiceAmount(order.getInvoiceAmount());
+        dto.setInvoiceAmount(order.getTotalAmount());
 
         BigDecimal sub = order.getSubtotal() != null ? order.getSubtotal() : BigDecimal.ZERO;
         BigDecimal tot = order.getTotalAmount() != null ? order.getTotalAmount() : BigDecimal.ZERO;
@@ -36,7 +36,7 @@ public class OrderMapper {
         // [NUEVOS CAMPOS TRADUCIDOS PARA ARCA Y COMPROBANTES]
         dto.setOrderType(order.getOrderType());
         dto.setDocumentType(order.getDocumentType());
-        dto.setPosNumber(order.getPosNumber());
+        dto.setPosNumber(1);
         dto.setInvoiceNumber(order.getInvoiceNumber());
         dto.setInvoiceType(order.getInvoiceType());
 
@@ -59,9 +59,7 @@ public class OrderMapper {
             return null;
         }
         OrderItemResponseDTO dto = new OrderItemResponseDTO();
-        if (item.getVariant() != null) {
-            dto.setVariantId(item.getVariant().getId());
-        }
+        if (item.getVariant() != null) { dto.setVariantId(item.getVariant().getId());}
         if (item.getPurchasePrice() != null) {
             dto.setPurchasePrice(item.getPurchasePrice());
         } else if (item.getVariant() != null) {
@@ -76,6 +74,9 @@ public class OrderMapper {
         dto.setFinalPrice(item.getFinalPrice());
         dto.setSubtotal(item.getSubtotal());
         dto.setDiscountApplied(item.getDiscountApplied());
+           if (item.getVariant() != null && item.getVariant().getProduct() != null) {
+        dto.setImg(item.getVariant().getProduct().getImg());
+    }
 
         return dto;
     }

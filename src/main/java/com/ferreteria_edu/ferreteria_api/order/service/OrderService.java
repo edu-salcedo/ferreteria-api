@@ -3,6 +3,7 @@ package com.ferreteria_edu.ferreteria_api.order.service;
 import com.ferreteria_edu.ferreteria_api.enun.DocumentType;
 import com.ferreteria_edu.ferreteria_api.enun.OrderType;
 import com.ferreteria_edu.ferreteria_api.enun.PaymentMethod;
+import com.ferreteria_edu.ferreteria_api.enun.OrderStatus;
 import com.ferreteria_edu.ferreteria_api.exception.InsufficientStockException;
 import com.ferreteria_edu.ferreteria_api.exception.ResourceNotFoundException;
 import com.ferreteria_edu.ferreteria_api.order.mapper.OrderItemMapper;
@@ -46,56 +47,12 @@ public class OrderService {
         }
 
         // ----------------- 2. CALCULAR EN PANTALLA (SIN GUARDAR EN BD)
-        // -----------------
+
         public OrderResponseDTO calculateOrder(OrderRequestDTO request) {
                 return buildOrder(request, false);
         }
 
-        // ----------------- 3. CONVERTIR UN PRESUPUESTO EXISTENTE A VENTA REAL
-        // -----------------
-        @Transactional
-        public OrderResponseDTO convertBudgetToSale(Long budgetId, DocumentType targetDocumentType, Integer posNumber,
-                        Long invoiceNumber, String invoiceType) {
-
-                Order order = orderRepository.findById(budgetId)
-                                .orElseThrow(() -> new ResourceNotFoundException(
-                                                "No se encontró el presupuesto con ID: " + budgetId));
-
-                if (!order.isBudget()) {
-                        throw new IllegalStateException("La orden con ID " + budgetId
-                                        + " no es un presupuesto, es una: " + order.getOrderType());
-                }
-
-                // Descontamos stock recién ahora porque pasa a ser una VENTA real
-                for (OrderItem item : order.getItems()) {
-                        ProductVariant variant = item.getVariant();
-                        if (variant.getStock() < item.getQuantity()) {
-                                throw new InsufficientStockException(
-                                                "Stock insuficiente para concretar la venta. Producto: "
-                                                                + variant.getProduct().getName() + " ("
-                                                                + variant.getMeasure() + ")");
-                        }
-                        variant.setStock(variant.getStock() - item.getQuantity());
-                        variantRepository.save(variant);
-                }
-
-                // Cambiamos el tipo a VENTA y aplicamos el comprobante elegido
-                order.setOrderType(OrderType.SALE);
-                order.setDocumentType(targetDocumentType);
-                order.setCreatedAt(LocalDateTime.now()); // Fecha de la venta real
-                Long nextOrderNumber = orderRepository.findLastGlobalOrderNumber() + 1;
-                order.setOrderNumber(nextOrderNumber);
-                // Si eligieron facturar por ARCA en la conversión
-                if (DocumentType.INVOICE.equals(targetDocumentType)) {
-                        order.setInvoice(true);
-                        order.setInvoiceAmount(order.getTotalAmount());
-                        order.setPosNumber(posNumber != null ? posNumber : 1);
-                        order.setInvoiceNumber(invoiceNumber);
-                }
-
-                return OrderMapper.toResponse(orderRepository.save(order));
-        }
-
+        // ----------------- 3. CONVERTIR UN PRESUPUESTO EXISTENTE A VENTA REA
         // ----------------- 4. MÉTODOS DE LECTURA (CRUD) -----------------
         public OrderResponseDTO getOrderById(Long id) {
                 Order order = orderRepository.findById(id)
@@ -112,73 +69,98 @@ public class OrderService {
         }
 
         // ----------------- 6. CONSULTA OPTIMIZADA PARA DASHBOARDS -----------------
-public List<OrderAnalyticsDTO> getAnalyticsData(String filter) {
+        public List<OrderAnalyticsDTO> getAnalyticsData(String filter) {
 
-    long startTime = System.currentTimeMillis();
+            long startTime = System.currentTimeMillis();
+            LocalDate today = LocalDate.now();
+            LocalDateTime startDate = null;
+            LocalDateTime endDate = null;
 
-    LocalDate today = LocalDate.now();
+             switch (filter == null ? "all" : filter.toLowerCase()) {
 
-    LocalDateTime startDate = null;
-    LocalDateTime endDate = null;
+                case "today":
+                    startDate = today.atStartOfDay();
+                    endDate = today.plusDays(1).atStartOfDay();
+                    break;
 
-    switch (filter == null ? "all" : filter.toLowerCase()) {
+                case "week":
+                    LocalDate monday = today.with(DayOfWeek.MONDAY);
 
-        case "today":
-            startDate = today.atStartOfDay();
-            endDate = today.plusDays(1).atStartOfDay();
-            break;
+                    startDate = monday.atStartOfDay();
+                    endDate = monday.plusDays(7).atStartOfDay();
+                    break;
 
-        case "week":
-            LocalDate monday = today.with(DayOfWeek.MONDAY);
+                case "month":
+                    LocalDate firstDayOfMonth = today.withDayOfMonth(1);
 
-            startDate = monday.atStartOfDay();
-            endDate = monday.plusDays(7).atStartOfDay();
-            break;
+                    startDate = firstDayOfMonth.atStartOfDay();
+                    endDate = firstDayOfMonth.plusMonths(1).atStartOfDay();
+                    break;
 
-        case "month":
-            LocalDate firstDayOfMonth = today.withDayOfMonth(1);
+                case "year":
+                    LocalDate firstDayOfYear = today.withDayOfYear(1);
 
-            startDate = firstDayOfMonth.atStartOfDay();
-            endDate = firstDayOfMonth.plusMonths(1).atStartOfDay();
-            break;
+                    startDate = firstDayOfYear.atStartOfDay();
+                    endDate = firstDayOfYear.plusYears(1).atStartOfDay();
+                    break;
 
-        case "year":
-            LocalDate firstDayOfYear = today.withDayOfYear(1);
+                case "all":
+                default:
+                    break;
+            }
 
-            startDate = firstDayOfYear.atStartOfDay();
-            endDate = firstDayOfYear.plusYears(1).atStartOfDay();
-            break;
+         List<OrderAnalyticsDTO> data;
 
-        case "all":
-        default:
-            break;
-    }
+         if (startDate != null && endDate != null) {
 
-    List<OrderAnalyticsDTO> data;
+          data = orderRepository.findAnalyticsDataBetween(startDate,endDate );
 
-    if (startDate != null && endDate != null) {
+         } else {
 
-        data = orderRepository.findAnalyticsDataBetween(startDate,endDate );
-
-    } else {
-
-        data = orderRepository.findAllAnalyticsData();
-    }
-
-    long endTime = System.currentTimeMillis();
-
-    System.out.println("====== [DIAGNÓSTICO DASHBOARD] ======");
-    System.out.println("Filtro: " + filter);
-    System.out.println("Tiempo consulta: " + (endTime - startTime) + " ms");
-    System.out.println("Filas devueltas: " + data.size());
-    System.out.println("=====================================");
-
-    return data;
-}
+             data = orderRepository.findAllAnalyticsData();
+         }
+         return data;
+       }
 
         public List<OrderListDTO> getOrdersForList(String filter) {
-            return orderRepository.findAllOrdersForList();
-        }
+
+             LocalDate today = LocalDate.now();
+             LocalDateTime startDate;
+             LocalDateTime endDate;
+
+             String selectedFilter = filter == null? "all" : filter.toLowerCase();
+
+             switch (selectedFilter) {
+
+                 case "today": startDate = today.atStartOfDay();
+                               endDate = today.plusDays(1).atStartOfDay();
+                     break;
+
+                 case "week":LocalDate monday = today.with(DayOfWeek.MONDAY);
+                             startDate = monday.atStartOfDay();
+                             endDate = monday.plusDays(7).atStartOfDay();
+                     break;
+
+                 case "month":LocalDate firstDayOfMonth =today.withDayOfMonth(1);
+                              startDate = firstDayOfMonth.atStartOfDay();
+                              endDate =firstDayOfMonth.plusMonths(1).atStartOfDay();
+                     break;
+
+                 case "year":
+                             LocalDate firstDayOfYear =today.withDayOfYear(1);
+                             startDate = firstDayOfYear.atStartOfDay();
+                             endDate =firstDayOfYear.plusYears(1) .atStartOfDay();
+                     break;
+
+                 case "all":
+                 default:
+         
+                     return orderRepository.findAllOrdersForList();
+             }
+
+             return orderRepository.findOrdersForListBetween(startDate, endDate
+             );
+         }
 
         public List<OrderResponseDTO> getOrdersByType(String orderType) {
                 com.ferreteria_edu.ferreteria_api.enun.OrderType type = com.ferreteria_edu.ferreteria_api.enun.OrderType
@@ -215,15 +197,13 @@ public List<OrderAnalyticsDTO> getAnalyticsData(String filter) {
                         boolean esNuevoPresupuesto = OrderType.BUDGET.equals(dto.getOrderType());
                         if (!esNuevoPresupuesto) {
                                 if (variant.getStock() < itemDTO.getQuantity()) {
-                                        throw new InsufficientStockException(
-                                                        "Stock insuficiente: " + variant.getMeasure());
+                                        throw new InsufficientStockException("Stock insuficiente: " + variant.getMeasure());
                                 }
                                 variant.setStock(variant.getStock() - itemDTO.getQuantity());
                                 variantRepository.save(variant);
                         }
 
-                        BigDecimal unitPrice = variant.getSalePrice() != null ? variant.getSalePrice()
-                                        : BigDecimal.ZERO;
+                        BigDecimal unitPrice = variant.getSalePrice() != null ? variant.getSalePrice(): BigDecimal.ZERO;
                         BigDecimal subtotal = unitPrice.multiply(BigDecimal.valueOf(itemDTO.getQuantity()));
 
                         OrderItem item = new OrderItem();
@@ -234,11 +214,9 @@ public List<OrderAnalyticsDTO> getAnalyticsData(String filter) {
                         item.setQuantity(itemDTO.getQuantity());
                         item.setUnitPrice(unitPrice);
                         item.setSubtotal(subtotal);
-                        item.setPurchasePrice(variant.getPurchasePrice() != null ? variant.getPurchasePrice()
-                                        : BigDecimal.ZERO);
+                        item.setPurchasePrice(variant.getPurchasePrice() != null ? variant.getPurchasePrice() : BigDecimal.ZERO);
                         item.setFinalPrice(unitPrice);
                         item.setDiscountApplied(BigDecimal.ZERO);
-
                         order.addItem(item);
                         total = total.add(subtotal);
                 }
@@ -246,8 +224,13 @@ public List<OrderAnalyticsDTO> getAnalyticsData(String filter) {
                 order.setSubtotal(total);
                 order.setTotalAmount(total);
                 order.setPaymentMethod(dto.getPaymentMethod());
-                order.setOrderType(dto.getOrderType());
-                order.setDocumentType(dto.getDocumentType());
+                if(dto.getOrderType() != null) {
+                        order.setOrderType(dto.getOrderType());
+                } 
+
+                if(dto.getDocumentType() != null) {
+                        order.setDocumentType(dto.getDocumentType());
+                }
 
                 return OrderMapper.toResponse(orderRepository.save(order));
         }
@@ -271,20 +254,12 @@ public List<OrderAnalyticsDTO> getAnalyticsData(String filter) {
         }
 
         // ----------------- 7. MÉTODO PRIVADO PARA ARMAR COMPROBANTES CON LOGICA ARCA
-        // -----------------
+
         private OrderResponseDTO buildOrder(OrderRequestDTO request, boolean persist) {
 
-                PaymentMethod paymentMethod = request.getPaymentMethod() != null
-                                ? request.getPaymentMethod()
-                                : PaymentMethod.EFECTIVO;
-
-                BigDecimal discountPercent = request.getDiscount() != null
-                                ? request.getDiscount()
-                                : BigDecimal.ZERO;
-
-                BigDecimal surchargePercent = paymentMethod == PaymentMethod.TARJETA
-                                ? BigDecimal.valueOf(10)
-                                : BigDecimal.ZERO;
+                PaymentMethod paymentMethod = request.getPaymentMethod() != null? request.getPaymentMethod(): PaymentMethod.EFECTIVO;
+                BigDecimal discountPercent = request.getDiscount() != null ? request.getDiscount(): BigDecimal.ZERO;
+                BigDecimal surchargePercent = paymentMethod == PaymentMethod.TARJETA? BigDecimal.valueOf(10): BigDecimal.ZERO;
 
                 List<OrderItemResponseDTO> items = new ArrayList<>();
                 BigDecimal orderSubTotal = BigDecimal.ZERO;
@@ -301,33 +276,31 @@ public List<OrderAnalyticsDTO> getAnalyticsData(String filter) {
                         order.setSurcharge(surchargePercent);
                         order.setOrderType(request.getOrderType());
                         order.setDocumentType(request.getDocumentType());
+                         order.setOrderState(OrderStatus.PENDING_BUDGET);
 
                         if (OrderType.SALE.equals(request.getOrderType())) {
                                 Long nextOrderNumber = orderRepository.findLastGlobalOrderNumber() + 1;
                                 order.setOrderNumber(nextOrderNumber);
+                                order.setOrderState(OrderStatus.FINALIZED_SALE);
                         } else {
                                 order.setOrderNumber(null);
                         }
 
-                        // !!! ELIMINADO: Ya no guardamos la orden aquí con valores en cero.
                 }
 
                 // Bucle para calcular los productos
                 for (OrderItemRequestDTO itemReq : request.getItems()) {
 
                         ProductVariant variant = variantRepository.findById(itemReq.getVariantId())
-                                        .orElseThrow(() -> new ResourceNotFoundException(
-                                                        "Variante no encontrada con ID: " + itemReq.getVariantId()));
+                                        .orElseThrow(() -> new ResourceNotFoundException("Variante no encontrada con ID: " + itemReq.getVariantId()));
 
                         boolean esPresupuesto = OrderType.BUDGET.equals(request.getOrderType());
 
                         if (persist && !esPresupuesto && variant.getStock() < itemReq.getQuantity()) {
-                                throw new InsufficientStockException(
-                                                "Stock insuficiente para: " + variant.getMeasure());
+                                throw new InsufficientStockException("Stock insuficiente para: "+variant.getProduct().getName()+"-"+ variant.getMeasure());
                         }
 
-                        BigDecimal unitPrice = variant.getSalePrice() != null ? variant.getSalePrice()
-                                        : BigDecimal.ZERO;
+                        BigDecimal unitPrice = variant.getSalePrice() != null ? variant.getSalePrice(): BigDecimal.ZERO;
 
                         // Matemáticas de Descuentos y Recargos
                         BigDecimal discountAmount = unitPrice.multiply(discountPercent)
@@ -341,9 +314,7 @@ public List<OrderAnalyticsDTO> getAnalyticsData(String filter) {
                                 finalPrice = priceWithDiscount.add(surchargeAmount);
                         }
 
-                        if (finalPrice == null) {
-                                finalPrice = unitPrice;
-                        }
+                        if (finalPrice == null) finalPrice = unitPrice;
 
                         BigDecimal subTotal = finalPrice.multiply(BigDecimal.valueOf(itemReq.getQuantity()));
 
@@ -363,21 +334,20 @@ public List<OrderAnalyticsDTO> getAnalyticsData(String filter) {
                         itemDTO.setDiscountApplied(discountPercent);
                         itemDTO.setUnitPrice(unitPrice);
                         itemDTO.setSubtotal(subTotal);
+                        itemDTO.setImg(variant.getProduct().getImg());
                         items.add(itemDTO);
 
                         // Aquí sumamos los valores reales
-                        orderSubTotal = orderSubTotal
-                                        .add(unitPrice.multiply(BigDecimal.valueOf(itemReq.getQuantity())));
+                        orderSubTotal = orderSubTotal.add(unitPrice.multiply(BigDecimal.valueOf(itemReq.getQuantity())));
                         orderTotal = orderTotal.add(subTotal);
 
                         if (persist) {
                                 if (!esPresupuesto) {
-                                        variant.setStock(variant.getStock() - itemReq.getQuantity());
-                                        variantRepository.save(variant);
+                                     variant.setStock(variant.getStock() - itemReq.getQuantity());
+                                     variantRepository.save(variant);
                                 }
 
-                                OrderItem item = OrderItemMapper.toEntity(
-                                                itemReq, variant, order, finalPrice, discountApplied, subTotal);
+                                OrderItem item = OrderItemMapper.toEntity(itemReq, variant, order, finalPrice, discountApplied, subTotal);
                                 order.addItem(item);
                         }
                 }
@@ -387,39 +357,26 @@ public List<OrderAnalyticsDTO> getAnalyticsData(String filter) {
                 if (persist) {
                         order.setSubtotal(orderSubTotal); // Seteamos subtotal real
                         order.setTotalAmount(orderTotal); // Seteamos total real
-
-                        // Guardamos la orden primero para generar su ID
-                        order = orderRepository.save(order);
-                        // !!! BLOQUE DE GUARDADO CORREGIDO: Válido para cualquier método de pago en
-                        // Ventas
+                        order = orderRepository.save(order);// Guardamos la orden primero para generar su ID
+                        // Válido para cualquier método de pago en
                         if (persist && OrderType.SALE.equals(request.getOrderType())) {
 
-                                // 1. Buscamos el tipo de documento. Si viene nulo, le asignamos uno por defecto
-                                // (Ej: TICKET o INVOICE)
-                                DocumentType docType = request.getDocumentType() != null
-                                                ? request.getDocumentType()
-                                                : DocumentType.TICKET;
-
-                                // 2. Calculamos el próximo número de comprobante de forma segura
+                                DocumentType docType = request.getDocumentType() != null? request.getDocumentType(): DocumentType.TICKET;
+                              if(!DocumentType.DELIVERY_NOTE.equals(docType)) {
                                 long lastInvoiceNumber = invoiceRepository.findLastInvoiceNumber(docType.name()) + 1;
 
                                 Invoice fiscalInvoice = new Invoice();
                                 fiscalInvoice.setOrder(order);
-                                fiscalInvoice.setPosNumber(request.getPosNumber() != null ? request.getPosNumber() : 1);
+                                fiscalInvoice.setPosNumber(1);
                                 fiscalInvoice.setInvoiceNumber(lastInvoiceNumber);
-
-                                // El tipo de factura será el nombre del documento (Ej: "TICKET", "INVOICE")
                                 fiscalInvoice.setInvoiceType(docType.name());
                                 fiscalInvoice.setInvoiceAmount(orderTotal);
-
                                 // 3. Persistimos la relación bidireccional en la Base de Datos
                                 fiscalInvoice = invoiceRepository.save(fiscalInvoice);
                                 order.setFiscalInvoice(fiscalInvoice);
+                              }
                                 orderRepository.save(order);
                         }
-
-                        // Si requiere factura, la creamos ahora con el monto real ya calculado
-
                 }
 
                 // Preparamos respuesta para el Frontend
@@ -430,8 +387,6 @@ public List<OrderAnalyticsDTO> getAnalyticsData(String filter) {
                 response.setSubTotal(orderSubTotal);
                 response.setTotalAmount(orderTotal);
                 response.setTotalSurcharge(surchargePercent);
-                // ... (el resto de tu mapeo de respuesta que quedó cortado)
-
                 return response;
         }
 
@@ -441,4 +396,4 @@ public List<OrderAnalyticsDTO> getAnalyticsData(String filter) {
                                 .map(Order::getId) // Si existe, extraemos su ID
                                 .orElse(0L); // Si no existe (DB vacía), devolvemos 0
         }
-} // <--- Cierre definitivo de la clase OrderService
+} 

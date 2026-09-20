@@ -2,6 +2,7 @@ package com.ferreteria_edu.ferreteria_api.order.entity;
 
 import com.ferreteria_edu.ferreteria_api.enun.DocumentType;
 import com.ferreteria_edu.ferreteria_api.enun.OrderType;
+import com.ferreteria_edu.ferreteria_api.enun.OrderStatus;
 import com.ferreteria_edu.ferreteria_api.enun.PaymentMethod;
 import jakarta.persistence.*;
 import lombok.*;
@@ -51,7 +52,7 @@ public class Order {
 
     private String invoiceType;
 
-    private BigDecimal invoiceAmount = BigDecimal.ZERO;
+    private OrderStatus orderState;
     // Dentro de tu archivo Order.java
     @Enumerated(EnumType.STRING)
     @Column(name = "order_type", nullable = false)
@@ -60,9 +61,6 @@ public class Order {
     @Enumerated(EnumType.STRING)
     @Column(name = "document_type", nullable = false)
     private DocumentType documentType; // FACTURA, TIQUE, REMITO, NINGUNO
-
-    @Column(name = "pos_number")
-    private Integer posNumber; // Siempre será 1 según tus comprobantes reales
 
     @Column(name = "invoice_number")
     private Long invoiceNumber; // Guardará la secuencia limpia (124, 377, etc.)
@@ -75,9 +73,8 @@ public class Order {
 
     public Order(Long id, Long orderNumber, LocalDateTime createdAt, List<OrderItem> items, BigDecimal totalAmount,
             BigDecimal subtotal, BigDecimal surcharge, BigDecimal discount,
-            PaymentMethod paymentMethod, boolean invoice, BigDecimal invoiceAmount, OrderType orderType,
-            DocumentType documentType, Integer posNumber,
-            Long invoiceNumber, String invoiceType) {
+            PaymentMethod paymentMethod, boolean invoice, OrderStatus orderState, OrderType orderType,
+            DocumentType documentType, Long invoiceNumber, String invoiceType) {
         this.id = id;
         this.orderNumber = orderNumber;
         this.createdAt = createdAt != null ? createdAt : LocalDateTime.now();
@@ -88,10 +85,9 @@ public class Order {
         this.discount = discount != null ? discount : BigDecimal.ZERO;
         this.paymentMethod = paymentMethod != null ? paymentMethod : PaymentMethod.EFECTIVO;
         this.invoice = invoice;
-        this.invoiceAmount = invoiceAmount != null ? invoiceAmount : BigDecimal.ZERO;
+        this.orderState =orderState;
         this.orderType = orderType;
         this.documentType = documentType;
-        this.posNumber = posNumber;
         this.invoiceNumber = invoiceNumber;
     }
 

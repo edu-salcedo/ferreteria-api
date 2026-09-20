@@ -31,17 +31,6 @@ public class OrderController {
         return ResponseEntity.ok(service.calculateOrder(request));
     }
 
-    @PutMapping("/{id}/convert-to-sale")
-    public ResponseEntity<OrderResponseDTO> convertBudgetToSale(
-            @PathVariable Long id,
-            @RequestParam DocumentType targetDocumentType,
-            @RequestParam(required = false) Integer posNumber,
-            @RequestParam(required = false) Long invoiceNumber,
-            @RequestParam(required = false) String invoiceType) {
-        return ResponseEntity
-                .ok(service.convertBudgetToSale(id, targetDocumentType, posNumber, invoiceNumber, invoiceType));
-    }
-
     @GetMapping
     public ResponseEntity<List<OrderResponseDTO>> getAllOrders(@RequestParam(required = false) String orderType) {
         if (orderType != null && !orderType.isEmpty()) {

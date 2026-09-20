@@ -42,6 +42,9 @@ public class OrderItemMapper {
         dto.setFinalPrice(item.getFinalPrice());
         dto.setDiscountApplied(item.getDiscountApplied());
         dto.setSubtotal(item.getSubtotal());
+        if (item.getVariant() != null && item.getVariant().getProduct() != null) {
+        dto.setImg(item.getVariant().getProduct().getImg());
+    }
         return dto;
     }
 }

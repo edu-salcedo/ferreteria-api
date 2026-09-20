@@ -24,7 +24,6 @@ public class Invoice {
     @JoinColumn(name = "order_id", nullable = false, unique = true)
     private Order order;
 
-    // 🚀 ASEGÚRATE DE AGREGAR ESTA VARIABLE AQUÍ:
     @Column(name = "pos_number")
     private Integer posNumber;
 

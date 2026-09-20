@@ -44,17 +44,48 @@ public interface OrderRepository extends JpaRepository<Order, Long> {
         o.orderType AS orderType,
         o.documentType AS documentType,
         o.paymentMethod AS paymentMethod,
-        o.posNumber AS posNumber,
         o.invoiceNumber AS invoiceNumber,
         COUNT(i.id) AS itemCount,
         COALESCE(SUM(i.purchasePrice * i.quantity), 0) AS totalCost
     FROM Order o
     LEFT JOIN o.items i
     GROUP BY o.id, o.orderNumber, o.totalAmount, o.createdAt, o.orderType, o.documentType,o.paymentMethod,
-             o.posNumber, o.invoiceNumber
+              o.invoiceNumber
     ORDER BY o.createdAt DESC
-""")
-List<OrderListDTO> findAllOrdersForList();
+    """)
+   List<OrderListDTO> findAllOrdersForList();
+
+   @Query("""
+    SELECT
+        o.id AS id,
+        o.orderNumber AS orderNumber,
+        o.totalAmount AS totalAmount,
+        o.createdAt AS createdAt,
+        o.orderType AS orderType,
+        o.documentType AS documentType,
+        o.paymentMethod AS paymentMethod,
+        o.invoiceNumber AS invoiceNumber,
+        COUNT(i.id) AS itemCount,
+        COALESCE(SUM(i.purchasePrice * i.quantity), 0) AS totalCost
+    FROM Order o
+    LEFT JOIN o.items i
+    WHERE o.createdAt >= :startDate
+      AND o.createdAt < :endDate
+    GROUP BY
+        o.id,
+        o.orderNumber,
+        o.totalAmount,
+        o.createdAt,
+        o.orderType,
+        o.documentType,
+        o.paymentMethod,
+        o.invoiceNumber
+    ORDER BY o.createdAt DESC
+   """)
+    List<OrderListDTO> findOrdersForListBetween(
+        @Param("startDate") LocalDateTime startDate,
+        @Param("endDate") LocalDateTime endDate
+    );
 
    @Query("""
         SELECT new com.ferreteria_edu.ferreteria_api.order.dto.OrderAnalyticsDTO(
@@ -74,12 +105,7 @@ List<OrderListDTO> findAllOrdersForList();
     """)
     List<OrderAnalyticsDTO> findAllAnalyticsData();
 
-
-
-
-    // ============================================================
-    // ANALYTICS - POR PERÍODO
-    // ============================================================
+    // ========================ANALYTICS - POR PERÍODO=================================
 
     @Query("""
         SELECT new com.ferreteria_edu.ferreteria_api.order.dto.OrderAnalyticsDTO(

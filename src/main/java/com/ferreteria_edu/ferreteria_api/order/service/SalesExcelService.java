@@ -91,7 +91,7 @@ public class SalesExcelService {
             }
 
             String saleNumStr = formatter.formatCellValue(row.getCell(1)).replaceAll("[^0-9]", "");
-            dto.setSaleNumber(saleNumStr.isEmpty() ? 0 : Integer.parseInt(saleNumStr));
+            dto.setSaleNumber(saleNumStr.isEmpty() ? 0L : Long.parseLong(saleNumStr));
             dto.setProductName(formatter.formatCellValue(row.getCell(2)).trim());
             String quantityStr = formatter.formatCellValue(row.getCell(3)).replaceAll("[^0-9]", "");
             dto.setQuantity(quantityStr.isEmpty() ? 0 : Integer.parseInt(quantityStr));
@@ -148,7 +148,7 @@ public class SalesExcelService {
             } else {
                 // Si la columna 9 está vacía o no es un número: no fue facturada
                 dto.setInvoice(false);
-                dto.setInvoiceAmount(BigDecimal.ZERO);
+               // dto.setInvoiceAmount(BigDecimal.ZERO);
                 dto.setInvoiceNumber(null);
                 dto.setDocumentType(DocumentType.DELIVERY_NOTE); // Evitamos el error de nulo que tenías antes
             }
