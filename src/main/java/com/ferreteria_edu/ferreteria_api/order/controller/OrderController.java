@@ -50,9 +50,7 @@ public ResponseEntity<List<OrderAnalyticsDTO>> getAnalyticsData(
 public ResponseEntity<List<OrderListDTO>> getOrdersForList(
         @RequestParam(defaultValue = "all") String filter) {
 
-    return ResponseEntity.ok(
-            service.getOrdersForList(filter)
-    );
+    return ResponseEntity.ok(service.getOrdersForList(filter) );
 }
 
 @GetMapping("/{id}")
